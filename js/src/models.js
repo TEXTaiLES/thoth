@@ -260,6 +260,7 @@ Models.resurrectModel = (modelName) => {
     THOTH.FE.addModel(modelName);
 };
 
+//simpler and it workds
 Models.initMeshColors = (mesh) => {
     // Bounds Tree
     if (!mesh.geometry.boundsTree) {
@@ -270,18 +271,11 @@ Models.initMeshColors = (mesh) => {
     mesh.material.vertexColors = true;
     mesh.material.needsUpdate  = true;
 
-    // Vertex colors
-    if (!mesh.geometry.attributes.color) {
-        const defaultColor = new THREE.Color(0xffffff);
-        let colorArray = new Float32Array(mesh.geometry.attributes.position.count * 3);
-        for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
-            colorArray[i * 3 + 0] = defaultColor.r;
-            colorArray[i * 3 + 1] = defaultColor.g;
-            colorArray[i * 3 + 2] = defaultColor.b;
-        }
-        let colorAttr = new THREE.BufferAttribute(colorArray, 3);
-        mesh.geometry.setAttribute('color', colorAttr);
-    }
+    // Always initialize vertex colors to white (0xffffff) so black COLOR_0 attributes don't darken textures
+    const count = mesh.geometry.attributes.position.count;
+    const colorArray = new Float32Array(count * 3);
+    colorArray.fill(1.0); // 1.0 = white (r=1, g=1, b=1)
+    mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colorArray, 3));
 };
 
 
