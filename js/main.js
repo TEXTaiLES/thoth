@@ -265,9 +265,9 @@ THOTH.loadScene = async (scene_id) => {
     console.log("Loading scene: " + THOTH.scene_id)
     
     if (THOTH.API.hasEndpoint("scene")) {
-        const response = await THOTH.API.get("scene", {
-            scene_id: scene_id
-        });
+        const response = THOTH.artefact_id && THOTH.API.supports("scene", "POST")
+            ? await THOTH.API.post("scene", { scene_id, artifact_id: THOTH.artefact_id })
+            : await THOTH.API.get("scene", { scene_id });
 
         if (!response.ok) {
             ATON.SceneHub._bLoading = false;
