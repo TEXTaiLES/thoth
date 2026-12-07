@@ -340,14 +340,7 @@ FE.createModelRowActions = (modelId) => {
            FE.createSceneTreeAction({
             icon   : ATON.PATH_RES + "icons/devori.png",
             tooltip: "Toggle wireframe mode",
-            onpress: () => {
-                  _wireframe = !_wireframe;
-                    if (_wireframe) {
-                        ATON.getRootScene().setMaterial(ATON.MatHub.materials.wireframe);
-                    } else {
-                        ATON.getRootScene().restoreMaterials();
-                    } 
-            }
+            onpress: () => THOTH.Models.showWireframe(modelId)
         }),
         FE.createSceneTreeAction({
             icon   : "download",

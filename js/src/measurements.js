@@ -32,7 +32,7 @@ MSR.setup = () => {
     MSR.exactMeshLoads = new WeakMap();
     MSR.heatMeshLoads = new WeakMap();
 
-    MSR.labelScaleFactor = 0.05;
+    MSR.labelScaleFactor = 0.02;
     MSR.lastSceneScale = null;
     MSR.isSceneLoading = true;
 
@@ -1257,6 +1257,7 @@ MSR.drawGeodesicPath = function (points) {
 
     const line = new THREE.Line(geometry, material);
     line.userData.type = "geodesic-measurement-line";
+     line.userData.originalColor = material.color.clone();//added this
     return line;
 };
 
@@ -1330,27 +1331,53 @@ MSR.toggleVisibility = (measurementId) => {
 };
 
 MSR.clearMeasurementHighlight = (clearUI = true) => {
-    if (MSR.currentMeasurementLine != null) {
-        const prevNode = MSR.msrSemMap?.get(MSR.currentMeasurementLine);
-        if (prevNode) {
-            prevNode.traverse(child => {
-                if (child.userData?.type === "euclidean-measurement-line") {
-                    child.material.color.set(MSR.defaultEuclideanLineColor);
-                }
-                if (child.userData?.type === "geodesic-measurement-line") {
-                    child.material.color.set(MSR.defaultGeodesicLineColor);
-                }
-                if (child.userData?.thothMarker === "measurement-point") {
-                    if (child.userData.defaultColor) child.material.color.copy(child.userData.defaultColor);
-                    else child.material.color.set(MSR.defaultPointColor);
-                }
+
+    const currentKey = MSR.currentMeasurementLine;
+
+    if (currentKey === undefined || currentKey === null) return;
+
+    const node = MSR.msrSemMap.get(currentKey);
+
+    if (node) {
+
+        node.traverse(child => {
+
+            const isLine =
+                child.userData?.type === "euclidean-measurement-line" ||
+                child.userData?.type === "geodesic-measurement-line";
+
+            const isPoint =
+                child.userData?.thothMarker === "measurement-point";
+
+            if (!isLine && !isPoint) return;
+            if (!child.material) return;
+
+            const materials = Array.isArray(child.material)
+                ? child.material
+                : [child.material];
+
+            materials.forEach(material => {
+
+                const originalColor =
+                    material?.userData?.originalHighlightColor;
+
+                if (!originalColor || !material.color) return;
+
+                // Restore original color
+                material.color.copy(originalColor);
+
+                delete material.userData.originalHighlightColor;
             });
-        }
+        });
     }
 
-    MSR.currentMeasurementLine = null;
+    MSR.currentMeasurementLine = undefined;
+
     if (clearUI) {
-        THOTH.FE?.handleElementHighlight(null, THOTH.FE?.msrMap);
+        THOTH.FE?.handleElementHighlight(
+            null,
+            THOTH.FE?.msrMap
+        );
     }
 };
 
@@ -1366,25 +1393,48 @@ MSR.clearHighlight = (clearUI = true) => {
 };
 
 MSR.applyMeasurementHighlight = (measurementId) => {
+
     MSR.clearMeasurementHighlight(false);
 
     const measurementKey = MSR.getMeasurementKey(measurementId);
+    const node = MSR.msrSemMap.get(measurementKey);
+
+    if (!node) return false;
+
     MSR.currentMeasurementLine = measurementKey;
 
-    const node = MSR.msrSemMap.get(measurementKey);
-    if (!node) return;
-
     node.traverse(child => {
-        if (child.userData?.type === "euclidean-measurement-line") {
-            child.material.color.set(MSR.selectedLineColor);
-        }
-        if (child.userData?.type === "geodesic-measurement-line") {
-            child.material.color.set(MSR.selectedLineColor);
-        }
-        if (child.userData?.thothMarker === "measurement-point") {
-            child.material.color.set(MSR.selectedLineColor);
-        }
+
+        const isLine =
+            child.userData?.type === "euclidean-measurement-line" ||
+            child.userData?.type === "geodesic-measurement-line";
+
+        const isPoint =
+            child.userData?.thothMarker === "measurement-point";
+
+        if (!isLine && !isPoint) return;
+        if (!child.material) return;
+
+        const materials = Array.isArray(child.material)
+            ? child.material
+            : [child.material];
+
+        materials.forEach(material => {
+
+            if (!material?.color) return;
+
+            // Save original color BEFORE highlighting
+            if (!material.userData.originalHighlightColor) {
+                material.userData.originalHighlightColor =
+                    material.color.clone();
+            }
+
+            // Apply selection color
+            material.color.set(MSR.selectedLineColor);
+        });
     });
+
+    return true;
 };
 
 MSR.highlightMeasurement = (measurementId) => {

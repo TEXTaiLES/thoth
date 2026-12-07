@@ -260,7 +260,6 @@ Models.resurrectModel = (modelName) => {
     THOTH.FE.addModel(modelName);
 };
 
-//simpler and it workds
 Models.initMeshColors = (mesh) => {
     // Bounds Tree
     if (!mesh.geometry.boundsTree) {
@@ -276,6 +275,53 @@ Models.initMeshColors = (mesh) => {
     const colorArray = new Float32Array(count * 3);
     colorArray.fill(1.0); // 1.0 = white (r=1, g=1, b=1)
     mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colorArray, 3));
+};
+
+Models.showWireframe = (modelId) => {
+
+    const model = Models.modelMap.get(modelId);
+
+    if (!model) {
+        console.warn("Model not found:", modelId);
+        return false;
+    }
+
+    model.userData = model.userData || {};
+
+    const enable = !model.userData.wireframe;
+    const wireframeMaterial = ATON.MatHub.materials.wireframe;
+
+    model.traverse((mesh) => {
+
+        if (!mesh.isMesh) return;
+
+        // Exclude measurement objects
+        if (mesh.userData?.thothMarker === "measurement-point") return;
+
+        if (enable) {
+
+            if (mesh.userData.thothOriginalMaterial === undefined) {
+                mesh.userData.thothOriginalMaterial = mesh.material;
+            }
+
+            mesh.material = Array.isArray(mesh.material)
+                ? mesh.material.map(() => wireframeMaterial.clone())
+                : wireframeMaterial.clone();
+
+        } else {
+
+            if (mesh.userData.thothOriginalMaterial !== undefined) {
+
+                mesh.material = mesh.userData.thothOriginalMaterial;
+
+                delete mesh.userData.thothOriginalMaterial;
+            }
+        }
+    });
+
+    model.userData.wireframe = enable;
+
+    return enable;
 };
 
 
