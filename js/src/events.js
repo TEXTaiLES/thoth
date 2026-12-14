@@ -804,31 +804,49 @@ Events.setupModelEvents = () => {
         }, null, prevData);
     });
     // Transform
-    THOTH.on("modelTransformPos", (l) => {
-        const prevValue = Events.clone(THOTH.SceneStore.getModel(l.modelName)?.transforms);
-        const value = {
-            ...prevValue,
-            translation: l.value
-        };
+   THOTH.on("modelTransformPos", (l) => {
+    THOTH.Transforms.applyLocalModelTransform(l.modelName, {
+        translation: {
+            x: Number(l.value.x),
+            y: Number(l.value.y),
+            z: Number(l.value.z)
+        }
+    });
 
-        Events.applyLocal("model.update_transform", {
-            model_id: l.modelName,
-            field   : "translation"
-        }, value, prevValue);
-    }); 
+});
     THOTH.on("modelTransformRot", (l) => {
-        const prevValue = Events.clone(THOTH.SceneStore.getModel(l.modelName)?.transforms);
-        const value = {
-            ...prevValue,
-            rotation: l.value
-        };
+        const model = THOTH.Models?.modelMap?.get(l.modelName);
+        if (!model) return;
 
-        Events.applyLocal("model.update_transform", {
-            model_id: l.modelName,
-            field   : "rotation"
-        }, value, prevValue);
-    }); 
-};
+        const centerBefore = THOTH.Transforms.getGeometryCenter(model);
+        const oldPosition = model.position.clone();
+
+        model.rotation.set(Number(l.value.x), Number(l.value.y), Number(l.value.z));
+
+        model.updateMatrixWorld(true);
+        const centerAfter = THOTH.Transforms.getGeometryCenter(model);
+        const parent = model.parent || ATON._mainRoot;
+        const beforeLocal = parent.worldToLocal(centerBefore.clone());
+        const afterLocal = parent.worldToLocal(centerAfter.clone());
+        model.position.copy(oldPosition);
+        model.position.add(beforeLocal.sub(afterLocal));
+        model.updateMatrixWorld(true);
+
+        THOTH.Transforms.applyLocalModelTransform(l.modelName, {
+        translation: {
+            x: model.position.x,
+            y: model.position.y,
+            z: model.position.z
+        },
+        rotation: {
+            x: model.rotation.x,
+            y: model.rotation.y,
+            z: model.rotation.z
+        }
+        });
+
+    });
+}
 
 Events.setupToolboxEvents = () => {
     // Resize

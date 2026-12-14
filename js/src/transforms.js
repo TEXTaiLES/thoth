@@ -102,24 +102,26 @@ Transforms.applyModelTransform = (modelId, transform) => {
 
     THOTH.SceneStore?.setModelField(modelId, "transforms", transforms);
 
-    if (model) {
-        model.position.set(
-            transforms.translation.x,
-            transforms.translation.y,
-            transforms.translation.z
-        );
-        model.rotation.set(
-            transforms.rotation.x,
-            transforms.rotation.y,
-            transforms.rotation.z
-        );
-        model.scale.set(1, 1, 1);
+    if (!model) return transforms;
 
-       // if (THOTH.transform && THOTH.transform.object === model) {
-       if (THOTH.transform && THOTH.Transforms._activeModel === model){
-            THOTH.transform.updateMatrixWorld(true);
-            THOTH.UI?.syncTransformUI?.(model);
-        }
+    model.position.set(
+        transforms.translation.x,
+        transforms.translation.y,
+        transforms.translation.z
+    );
+
+    model.rotation.set(
+        transforms.rotation.x,
+        transforms.rotation.y,
+        transforms.rotation.z
+    );
+
+    model.scale.set(1, 1, 1);
+    model.updateMatrixWorld(true);
+
+    if (Transforms._activeModel === model) {
+        Transforms.syncGizmoToModel(model);
+        THOTH.UI?.syncTransformUI?.(model);
     }
 
     return transforms;
@@ -127,6 +129,7 @@ Transforms.applyModelTransform = (modelId, transform) => {
 
 Transforms.applyLocalModelTransform = (modelId, patch) => {
     const prevValue = Transforms.getModelTransform(modelId);
+
     const value = Transforms.normalize({
         ...prevValue,
         ...patch
@@ -136,13 +139,12 @@ Transforms.applyLocalModelTransform = (modelId, patch) => {
         "model.update_transform",
         {
             model_id: modelId,
-            field   : Object.keys(patch || {})[0] || "transforms"
+            field: "transforms"
         },
         value,
         prevValue
     ));
 };
-
 Transforms.getExportData = (modelId) => {
     return Transforms.getModelTransform(modelId);
 };
@@ -243,56 +245,40 @@ Transforms.setupGizmoEvents = () => {
     THOTH.UI?.syncTransformUI?.(model);
 });
 
-
     THOTH.transform.addEventListener("mouseUp", () => {
 
-   const model = Transforms._activeModel;
-
+    const model = Transforms._activeModel;
     if (!model || !Transforms.transformStart) return;
 
     const modelId = model.name;
     const mode = Transforms._dragMode;
 
-    const prevValue = Transforms.getModelTransform(modelId);
-    const nextValue = Transforms.fromNode(model);
+    if (mode === "rotate") {
 
-    if (mode === "scale") {
-        model.scale.set(1, 1, 1);
-    }
-    else {
+        // Rotation around the proxy center changes BOTH values.
+        Transforms.applyLocalModelTransform(modelId, {
+            translation: {
+                x: model.position.x,
+                y: model.position.y,
+                z: model.position.z
+            },
+            rotation: {
+                x: model.rotation.x,
+                y: model.rotation.y,
+                z: model.rotation.z
+            }
+        });
 
-        // Translation changes during both translation and rotation
-        const fields = mode === "rotate"
-            ? ["translation", "rotation"]
-            : ["translation"];
+    } else if (mode === "translate") {
 
-        let currentValue = prevValue;
+        Transforms.applyLocalModelTransform(modelId, {
+            translation: {
+                x: model.position.x,
+                y: model.position.y,
+                z: model.position.z
+            }
+        });
 
-        for (const field of fields) {
-
-            const value = {
-                ...currentValue,
-                [field]: nextValue[field]
-            };
-
-            const startValue = {
-                ...currentValue,
-                [field]: Transforms.transformStart[field]
-            };
-
-            // Commit through existing collaborative operations
-            THOTH.Ops.applyLocal(THOTH.Ops.makeOperation(
-                "model.update_transform",
-                {
-                    model_id: modelId,
-                    field: field
-                },
-                value,
-                startValue
-            ));
-
-            currentValue = value;
-        }
     }
 
     THOTH.UI?.syncTransformUI?.(model);
@@ -302,75 +288,6 @@ Transforms.setupGizmoEvents = () => {
     Transforms._dragMode = null;
 });
 
-    /*
-    THOTH.transform.addEventListener("mouseDown", () => {
-        const obj = THOTH.transform.object;
-        if (!obj) return;
-
-        if (THOTH.transform.getMode() === "scale") {
-            obj.scale.set(1, 1, 1);
-            THOTH.transform.setMode("translate");
-        }
-        Transforms.transformStart = Transforms.fromNode(obj);
-    });
-
-    THOTH.transform.addEventListener("change", () => {
-        const obj = THOTH.transform.object;
-        if (!obj) return;
-
-        if (THOTH.transform.getMode() === "scale") {
-            obj.scale.set(1, 1, 1);
-            THOTH.transform.setMode("translate");
-        }
-        THOTH.UI.syncTransformUI(obj);
-    });
-
-    THOTH.transform.addEventListener("mouseUp", () => {
-        const obj = THOTH.transform.object;
-        if (!obj || !Transforms.transformStart) return;
-
-        const modelId = obj.name;
-        const mode = THOTH.transform.getMode();
-        const prevValue = Transforms.getModelTransform(modelId);
-        const nextValue = Transforms.fromNode(obj);
-
-        if (mode === "scale") {
-            obj.scale.set(1, 1, 1);
-            THOTH.transform.setMode("translate");
-            THOTH.transform.updateMatrixWorld(true);
-            THOTH.UI?.syncTransformUI?.(obj);
-            Transforms.transformStart = null;
-            return;
-        }
-
-        let field = "transforms";
-        if (mode === "translate") field = "translation";
-        if (mode === "rotate") field = "rotation";
-
-        const value = {
-            ...prevValue,
-            [field]: nextValue[field]
-        };
-        const startValue = {
-            ...prevValue,
-            [field]: Transforms.transformStart[field]
-        };
-
-        THOTH.Ops.applyLocal(THOTH.Ops.makeOperation(
-            "model.update_transform",
-            {
-                model_id: modelId,
-                field   : field
-            },
-            value,
-            startValue
-        ));
-
-        Transforms.transformStart = null;
-    });
-
-    Transforms._eventsReady = true;
-    */
 };
 
 Transforms.getGeometryCenter = (model) => {
@@ -425,7 +342,6 @@ Transforms.attachGizmo = (modelId) => {
     }
 
     const proxy = Transforms._proxy;
-
     // Keep proxy in the same parent coordinate system as the model
     const parent = model.parent || ATON._mainRoot;
 
@@ -436,73 +352,24 @@ Transforms.attachGizmo = (modelId) => {
 
     // Calculate geometric center in world coordinates
     const center = Transforms.getGeometryCenter(model);
-
     // Convert center into parent-local coordinates
     parent.updateMatrixWorld(true);
     parent.worldToLocal(center);
-
     // Position proxy at the center
     proxy.position.copy(center);
-
     // Reset proxy rotation
     proxy.rotation.set(0, 0, 0);
     proxy.scale.set(1, 1, 1);
-
     proxy.updateMatrixWorld(true);
-
     // Remember the actual model
     Transforms._activeModel = model;
-
     // Attach controls to proxy, NOT model
     transform.attach(proxy);
-
     transform.visible = true;
     transform.setSize(1);
     transform.updateMatrixWorld(true);
 };
-/*
-Transforms.attachGizmo = (modelId) => {
-    const model = THOTH.Models?.modelMap?.get(modelId);
-    if (!model) {
-        console.warn("model not found");
-        return;
-    }
 
-    const transform = Transforms._ensureGizmo();
-    Transforms.setupGizmoEvents();
-
-    if (transform.getMode() === "scale") {
-        transform.setMode("translate");
-    }
-
-    const box = new THREE.Box3().setFromObject(model);
-    const center = new THREE.Vector3();
-    box.getCenter(center);
-
-    //transform.attach(model);
-    transform.attach(center);
-
-
-    transform.traverse(o => {
-        if (o.material) {
-            o.material.depthTest = false;
-            o.material.transparent = false;
-            o.material.opacity = 1;
-        }
-    });
-    transform.visible = true;
-    transform.setSize(1, 1, 1);
-    transform.updateMatrixWorld(true);
-};
-
-Transforms.detachGizmo = () => {
-    if (!THOTH.transform) return;
-
-    THOTH.transform.detach();
-    THOTH.transform.visible = false;
-};
-
-*/
 Transforms.detachGizmo = () => {
     if (!THOTH.transform) return;
 
@@ -512,6 +379,25 @@ Transforms.detachGizmo = () => {
     Transforms._activeModel = null;
     Transforms._dragStart = null;
     Transforms.transformStart = null;
+};
+
+Transforms.syncGizmoToModel = function (model) {
+    if (!Transforms._proxy || !model) return;
+
+    const parent = model.parent || ATON._mainRoot;
+
+    // Calculate the current geometric center in world space
+    const center = Transforms.getGeometryCenter(model);
+
+    // Convert center to the proxy parent's local coordinates
+    Transforms._proxy.position.copy(
+        parent.worldToLocal(center.clone())
+    );
+
+    // Keep the gizmo orientation aligned with the model
+    Transforms._proxy.quaternion.copy(model.quaternion);
+
+    Transforms._proxy.updateMatrixWorld(true);
 };
 
 
