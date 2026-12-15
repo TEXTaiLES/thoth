@@ -569,6 +569,42 @@ UI.createExportButton = () => {
     })
 };
 
+// links: [{ label, url }], one per multispectral image of the artefact. The button
+// always opens a chooser listing the views (e.g. "top" / "bottom"), even for one image.
+UI.createMulanButton = (links) => {
+    const button = ATON.UI.createButton({
+        icon   : "layers",
+        text   : "Open in MulAn",
+        tooltip: "Choose a multispectral image of this artefact to open in MulAn",
+        onpress: () => UI.modalMulanChooser(links)
+    });
+    button.classList.add("thoth-dark-btn");
+
+    return button;
+};
+
+UI.modalMulanChooser = (links) => {
+    const elBody = ATON.UI.createContainer({ classes: "d-grid gap-2" });
+    for (const { label, url } of links) {
+        elBody.append(ATON.UI.createButton({
+            icon   : "layers",
+            text   : label,
+            variant: "secondary",
+            size   : "large",
+            tooltip: `Open "${label}" in MulAn`,
+            onpress: () => {
+                window.open(url, "_blank", "noopener");
+                ATON.UI.hideModal();
+            }
+        }));
+    }
+
+    ATON.UI.showModal({
+        header: "Open in MulAn",
+        body  : elBody
+    });
+};
+
 UI.createColorPicker = (options) => {
     if (!options) options = {};
 

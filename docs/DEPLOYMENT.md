@@ -148,6 +148,7 @@ Non-secret HESTIA settings and their defaults are:
 | `HESTIA_COOKIE_DOMAIN` | `.textailes.athenarc.gr` | Shared parent cookie domain; set but empty limits the cookie to the current host |
 | `HESTIA_NETWORK` | `textailes` | Existing Docker network shared with HESTIA and Traefik |
 | `THOTH_HOST_DOMAIN` | `thoth.textailes.athenarc.gr` | Traefik host rule |
+| `MULAN_PUBLIC_URL` | empty | Browser-visible MulAn address |
 
 In production, set `HESTIA_COOKIE_DOMAIN` to the shared parent domain or leave the variable out. An empty value (`HESTIA_COOKIE_DOMAIN=`) is not replaced by the default. Use it only when THOTH and the Portal share one hostname, such as `localhost`.
 

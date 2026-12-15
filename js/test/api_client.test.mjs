@@ -191,3 +191,35 @@ test("HESTIA reconstruction listing resolves its GLBs through the protected stor
         "http://localhost:8080/hestia/reconstructions"
     ]);
 });
+
+test("HESTIA artefact multispectral images lookup calls the item sub-route", async () => {
+    let captured;
+    globalThis.fetch = async (url, options) => {
+        captured = { url: String(url), options };
+        return response({ artefact_id: "a/1", images: [] });
+    };
+    API.setup({
+        deploymentMode: "hestia",
+        use_endpoints: true,
+        endpoints: {
+            artefact_multispectral_images: { endpoint_url: "/hestia/artefacts", methods: ["GET"], enabled: true }
+        }
+    });
+    const result = await API.getArtefactMultispectralImages("a/1");
+
+    assert.equal(result.ok, true);
+    assert.equal(captured.options.method, "GET");
+    assert.equal(captured.url, "http://localhost:8080/hestia/artefacts/a%2F1/multispectral-images");
+});
+
+test("artefact multispectral images lookup without the endpoint reports no images", async () => {
+    let fetchCalled = false;
+    globalThis.fetch = async () => { fetchCalled = true; return response({}); };
+    API.setup({ deploymentMode: "local", use_endpoints: false, ATONSceneUrl: "../../api/v2/scenes/" });
+
+    const result = await API.getArtefactMultispectralImages("1");
+
+    assert.equal(fetchCalled, false);
+    assert.deepEqual(result, { ok: true, data: { artefact_id: "1", images: [] } });
+    assert.equal((await API.getArtefactMultispectralImages("")).ok, false);
+});

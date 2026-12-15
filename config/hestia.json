@@ -49,6 +49,11 @@
             "methods": ["GET"],
             "enabled": true
         },
+        "artefact_multispectral_images": {
+            "endpoint_url": "/hestia/artefacts",
+            "methods": ["GET"],
+            "enabled": true
+        },
         "list_sensors": {
             "endpoint_url": "/hestia/sensor-readings",
             "methods": ["GET"],
