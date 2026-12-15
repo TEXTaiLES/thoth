@@ -31,6 +31,7 @@ import Artefacts           from "./src/artefacts.js";
 import Transforms          from "./src/transforms.js";
 import Annotations         from "./src/annotations.js";
 import DeploymentConfig    from "./src/deployment_config.js";
+import Mulan               from "./src/mulan.js";
 
 
 // Realize 
@@ -61,6 +62,7 @@ THOTH.Artefacts      = Artefacts;
 THOTH.Transforms     = Transforms;
 THOTH.Annotations    = Annotations;
 THOTH.DeploymentConfig = DeploymentConfig;
+THOTH.Mulan          = Mulan;
 
 
 THOTH.BASE_URL        = "../thoth";
@@ -309,6 +311,7 @@ THOTH.loadScene = async (scene_id) => {
         ATON.SceneHub.parseScene(scene);
         THOTH.syncAuthUser();
         ATON.fire("SceneJSONLoaded", scene_id);
+        THOTH.FE?.setupMulanButton?.();
         return;
     }
 

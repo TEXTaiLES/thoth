@@ -147,6 +147,7 @@ Non-secret HESTIA settings and their defaults are:
 | `HESTIA_COOKIE_NAME` | `textailes_refresh_token` | Directus refresh cookie |
 | `HESTIA_COOKIE_DOMAIN` | `.textailes.athenarc.gr` | Shared parent cookie domain |
 | `THOTH_HOST_DOMAIN` | `thoth.textailes.athenarc.gr` | Traefik host rule |
+| `MULAN_PUBLIC_URL` | empty | Browser-visible MulAn address |
 
 Start HESTIA mode with the override:
 

@@ -569,6 +569,18 @@ UI.createExportButton = () => {
     })
 };
 
+UI.createMulanButton = (viewerUrl) => {
+    const button = ATON.UI.createButton({
+        icon   : "layers",
+        text   : "Open in MulAn",
+        tooltip: "Open this artefact's multispectral image in MulAn",
+        onpress: () => window.open(viewerUrl, "_blank", "noopener")
+    });
+    button.classList.add("thoth-dark-btn");
+
+    return button;
+};
+
 UI.createColorPicker = (options) => {
     if (!options) options = {};
 

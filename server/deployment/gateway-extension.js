@@ -22,6 +22,7 @@ const ALLOWED_API_ROUTES = [
     { methods: ['GET'], pattern: /^\/artifacts(?:\/[^/]+)?\/?$/ },
     { methods: ['GET'], pattern: /^\/reconstructions\/?$/ },
     { methods: ['GET'], pattern: /^\/artefacts\/[^/]+\/?$/ },
+    { methods: ['GET'], pattern: /^\/artefacts\/[^/]+\/multispectral-image\/?$/ },
     { methods: ['GET'], pattern: /^\/rgb\/(?:image|images)(?:\/.*)?$/ },
     { methods: ['GET'], pattern: /^\/multispectral\/(?:image|images|file)(?:\/.*)?$/ },
     { methods: ['GET'], pattern: /^\/sensor-readings\/?$/ },
@@ -48,6 +49,8 @@ const getDeploymentSelector = (environment = process.env) => ({
     source: 'hestia.json',
     runtime: {
         hestiaApiPublicUrl: environment.HESTIA_API_PUBLIC_URL,
+        // Optional: without it THOTH shows no "Open in MulAn" button.
+        mulanUrl: String(environment.MULAN_PUBLIC_URL || '').trim(),
         auth: {
             portalUrl: environment.HESTIA_PORTAL_URL
         }
