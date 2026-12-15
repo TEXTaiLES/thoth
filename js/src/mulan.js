@@ -3,8 +3,9 @@
     THOTH
     MulAn (multispectral annotator) link
 
-    An artefact whose HESTIA record has a multispectral_image_id gets an
-    "Open in MulAn" button that opens that image in MulAn's viewer.
+    An artefact whose HESTIA record links one or more multispectral images
+    (e.g. a top and a bottom view) gets an "Open in MulAn" button that opens
+    those images in MulAn's viewer.
 
 ===========================================================================*/
 let Mulan = {};
@@ -30,12 +31,25 @@ Mulan.getBaseUrl = (config = {}) => {
     }
 };
 
-// Returns the image id from a GET /artefacts/<id>/multispectral-image response, or "".
-Mulan.getImageId = (response) => {
-    if (!response?.ok) return "";
+// Returns the usable images from a GET /artefacts/<id>/multispectral-images response,
+// as [{ imageId, label }] in HESTIA's order. Entries without a UUID and duplicates are
+// dropped. The label is the view label, else the filename, else "Image <n>".
+Mulan.getImages = (response) => {
+    if (!response?.ok || !Array.isArray(response.data?.images)) return [];
 
-    const imageId = String(response.data?.multispectral_image_id || "").trim();
-    return UUID_PATTERN.test(imageId) ? imageId.toLowerCase() : "";
+    const seen = new Set();
+    const images = [];
+    for (const image of response.data.images) {
+        const imageId = String(image?.image_id || "").trim().toLowerCase();
+        if (!UUID_PATTERN.test(imageId) || seen.has(imageId)) continue;
+        seen.add(imageId);
+
+        const label = String(image.view_label || "").trim()
+            || String(image.filename || "").trim()
+            || `Image ${images.length + 1}`;
+        images.push({ imageId, label });
+    }
+    return images;
 };
 
 // Returns the MulAn viewer URL for one image, or "" when either part is unusable.
@@ -47,14 +61,18 @@ Mulan.buildViewerUrl = (baseUrl, imageId) => {
     return url.href;
 };
 
-// Resolves to the viewer URL for the artefact THOTH was opened with, or "" when
-// the button should stay hidden (no MulAn URL, no artefact, no linked image, or an error).
-Mulan.resolveArtefactViewerUrl = async ({ config, artefactId, api }) => {
+// Resolves to [{ label, url }], one per image linked to the artefact THOTH was opened
+// with. It is empty when the button should stay hidden (no MulAn URL, no artefact,
+// no linked image, or an error).
+Mulan.resolveArtefactViewerLinks = async ({ config, artefactId, api }) => {
     const baseUrl = Mulan.getBaseUrl(config);
-    if (!baseUrl || !artefactId || !api?.getArtefactMultispectralImage) return "";
+    if (!baseUrl || !artefactId || !api?.getArtefactMultispectralImages) return [];
 
-    const response = await api.getArtefactMultispectralImage(artefactId);
-    return Mulan.buildViewerUrl(baseUrl, Mulan.getImageId(response));
+    const response = await api.getArtefactMultispectralImages(artefactId);
+    return Mulan.getImages(response).map(({ imageId, label }) => ({
+        label,
+        url: Mulan.buildViewerUrl(baseUrl, imageId)
+    }));
 };
 
 

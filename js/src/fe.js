@@ -279,25 +279,25 @@ FE.setupUserToolbar = () => {
 };
 
 // Shows "Open in MulAn" only when THOTH was opened for an artefact
-// (?artefact_id=) whose HESTIA record links a multispectral image.
+// (?artefact_id=) whose HESTIA record links at least one multispectral image.
 FE.setupMulanButton = async () => {
     FE.mulanButton?.remove();
     FE.mulanButton = null;
 
-    let viewerUrl = "";
+    let links = [];
     try {
-        viewerUrl = await THOTH.Mulan.resolveArtefactViewerUrl({
+        links = await THOTH.Mulan.resolveArtefactViewerLinks({
             config    : THOTH.config,
             artefactId: THOTH.artefact_id,
             api       : THOTH.API
         });
     }
     catch (err) {
-        console.warn("Could not look up the artefact's multispectral image:", err);
+        console.warn("Could not look up the artefact's multispectral images:", err);
     }
-    if (!viewerUrl || !FE.userToolbar) return;
+    if (!links.length || !FE.userToolbar) return;
 
-    FE.mulanButton = THOTH.UI.createMulanButton(viewerUrl);
+    FE.mulanButton = THOTH.UI.createMulanButton(links);
     FE.userToolbar.append(FE.mulanButton);
 };
 

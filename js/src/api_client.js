@@ -41,7 +41,7 @@ API.endpointNames = [
     "rgb_image",
     "list_multispectral_images",
     "multispectral_image",
-    "artefact_multispectral_image",
+    "artefact_multispectral_images",
     "list_sensors",
     "sensor",
     "echoes",
@@ -598,24 +598,24 @@ API.listMultispectralImages = async () => {
     };
 };
 
-// GET /artefacts/<artefact_id>/multispectral-image on HESTIA. Returns
-// { artefact_id, multispectral_image_id }, where the id is null when the
-// artefact has no multispectral image. Deployments without the endpoint get null.
-API.getArtefactMultispectralImage = async (artefactId) => {
+// GET /artefacts/<artefact_id>/multispectral-images on HESTIA. Returns
+// { artefact_id, images: [{ image_id, view_label, filename, ... }] }; images is
+// empty when the artefact has none. Deployments without the endpoint get [].
+API.getArtefactMultispectralImages = async (artefactId) => {
     if (!artefactId) {
         return { ok: false, error: "Missing artefact id" };
     }
 
-    if (!API.hasEndpoint("artefact_multispectral_image")) {
+    if (!API.hasEndpoint("artefact_multispectral_images")) {
         return {
             ok  : true,
-            data: { artefact_id: String(artefactId), multispectral_image_id: null }
+            data: { artefact_id: String(artefactId), images: [] }
         };
     }
 
-    return API._request("artefact_multispectral_image", {
+    return API._request("artefact_multispectral_images", {
         method: "GET",
-        path  : `/${encodeURIComponent(artefactId)}/multispectral-image`
+        path  : `/${encodeURIComponent(artefactId)}/multispectral-images`
     });
 };
 

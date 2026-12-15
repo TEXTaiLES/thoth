@@ -22,7 +22,7 @@ const ALLOWED_API_ROUTES = [
     { methods: ['GET'], pattern: /^\/artifacts(?:\/[^/]+)?\/?$/ },
     { methods: ['GET'], pattern: /^\/reconstructions\/?$/ },
     { methods: ['GET'], pattern: /^\/artefacts\/[^/]+\/?$/ },
-    { methods: ['GET'], pattern: /^\/artefacts\/[^/]+\/multispectral-image\/?$/ },
+    { methods: ['GET'], pattern: /^\/artefacts\/[^/]+\/multispectral-images\/?$/ },
     { methods: ['GET'], pattern: /^\/rgb\/(?:image|images)(?:\/.*)?$/ },
     { methods: ['GET'], pattern: /^\/multispectral\/(?:image|images|file)(?:\/.*)?$/ },
     { methods: ['GET'], pattern: /^\/sensor-readings\/?$/ },
