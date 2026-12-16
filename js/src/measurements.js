@@ -644,7 +644,7 @@ MSR.getExactGeodesicMeshData = (mesh, modelId, tolerance = 1e-5) => {
     if (faces.length === 0) throw new Error("Exact geodesic mesh has no valid triangles.");
     for (const count of edgeCounts.values()) {
         if (count > 2) {
-            throw new Error("Mesh contains non-manifold edges. Exact geodesic cannot be computed.");
+            throw new Error("Geodesic distance cannot be computed, mesh contains non-manifold edges");
         }
     }
 
@@ -768,7 +768,8 @@ MSR.prepareHeatGeodesicMesh = (mesh, modelId, force = false ) => {
         const loading =  (async () => {
 
                 const meshId = MSR.getExactGeodesicMeshId( mesh, modelId );//same id as exact?
-                const meshData = MSR.getHeatGeodesicMeshData( mesh, modelId);
+               // const meshData = MSR.getHeatGeodesicMeshData( mesh, modelId);
+                const meshData =MSR.getExactGeodesicMeshData(mesh, modelId);
 
                 await THOTH.API.geodesicHeatLoad({
                     mesh_id:  meshId,

@@ -8,12 +8,15 @@ import {TransformControls} from "./transform_controls.js";
 
 let Transforms = {};
 
-
 // Setup
 
 Transforms.setup = () => {
     Transforms.transformStart = null;
     Transforms._eventsReady = false;
+    Transforms._proxy = null;//indepedent Object3D placed at the cenmter of the model
+    Transforms._activeModel = null;
+    Transforms._dragStart = null;
+    Transforms._dragMode = null;
 };
 
 
@@ -99,23 +102,26 @@ Transforms.applyModelTransform = (modelId, transform) => {
 
     THOTH.SceneStore?.setModelField(modelId, "transforms", transforms);
 
-    if (model) {
-        model.position.set(
-            transforms.translation.x,
-            transforms.translation.y,
-            transforms.translation.z
-        );
-        model.rotation.set(
-            transforms.rotation.x,
-            transforms.rotation.y,
-            transforms.rotation.z
-        );
-        model.scale.set(1, 1, 1);
+    if (!model) return transforms;
 
-        if (THOTH.transform && THOTH.transform.object === model) {
-            THOTH.transform.updateMatrixWorld(true);
-            THOTH.UI?.syncTransformUI?.(model);
-        }
+    model.position.set(
+        transforms.translation.x,
+        transforms.translation.y,
+        transforms.translation.z
+    );
+
+    model.rotation.set(
+        transforms.rotation.x,
+        transforms.rotation.y,
+        transforms.rotation.z
+    );
+
+    model.scale.set(1, 1, 1);
+    model.updateMatrixWorld(true);
+
+    if (Transforms._activeModel === model) {
+        Transforms.syncGizmoToModel(model);
+        THOTH.UI?.syncTransformUI?.(model);
     }
 
     return transforms;
@@ -123,6 +129,7 @@ Transforms.applyModelTransform = (modelId, transform) => {
 
 Transforms.applyLocalModelTransform = (modelId, patch) => {
     const prevValue = Transforms.getModelTransform(modelId);
+
     const value = Transforms.normalize({
         ...prevValue,
         ...patch
@@ -132,13 +139,12 @@ Transforms.applyLocalModelTransform = (modelId, patch) => {
         "model.update_transform",
         {
             model_id: modelId,
-            field   : Object.keys(patch || {})[0] || "transforms"
+            field: "transforms"
         },
         value,
         prevValue
     ));
 };
-
 Transforms.getExportData = (modelId) => {
     return Transforms.getModelTransform(modelId);
 };
@@ -169,78 +175,157 @@ Transforms.setupGizmoEvents = () => {
     });
 
     THOTH.transform.addEventListener("mouseDown", () => {
-        const obj = THOTH.transform.object;
-        if (!obj) return;
 
-        if (THOTH.transform.getMode() === "scale") {
-            obj.scale.set(1, 1, 1);
-            THOTH.transform.setMode("translate");
-        }
-        Transforms.transformStart = Transforms.fromNode(obj);
-    });
+    const model = Transforms._activeModel;
+    const proxy = Transforms._proxy;
+
+    if (!model || !proxy) return;
+
+    const mode = THOTH.transform.getMode();
+
+    Transforms._dragMode = mode;
+
+    // Save original model and proxy transforms
+    Transforms.transformStart = Transforms.fromNode(model);
+
+    Transforms._dragStart = {
+        modelPosition: model.position.clone(),
+        modelQuaternion: model.quaternion.clone(),
+
+        proxyPosition: proxy.position.clone(),
+        proxyQuaternion: proxy.quaternion.clone()
+    };
+});
+
 
     THOTH.transform.addEventListener("change", () => {
-        const obj = THOTH.transform.object;
-        if (!obj) return;
 
-        if (THOTH.transform.getMode() === "scale") {
-            obj.scale.set(1, 1, 1);
-            THOTH.transform.setMode("translate");
-        }
-        THOTH.UI.syncTransformUI(obj);
-    });
+    const model = Transforms._activeModel;
+    const proxy = Transforms._proxy;
+    const start = Transforms._dragStart;
+
+    if (!model || !proxy || !start) return;
+
+    const mode = Transforms._dragMode;
+
+    if (mode === "translate") {
+
+        // Calculate proxy movement
+        const delta = proxy.position.clone()
+            .sub(start.proxyPosition);
+
+        // Apply the same movement to the model
+        model.position.copy(start.modelPosition)
+            .add(delta);
+
+    }
+
+    else if (mode === "rotate") {
+
+        // Calculate rotation difference
+        const deltaRotation = proxy.quaternion.clone()
+            .multiply(start.proxyQuaternion.clone().invert());
+
+        // Rotate model position around the pivot
+        const offset = start.modelPosition.clone()
+            .sub(start.proxyPosition);
+
+        offset.applyQuaternion(deltaRotation);
+
+        model.position.copy(start.proxyPosition)
+            .add(offset);
+
+        // Apply rotation to the model itself
+        model.quaternion.copy(deltaRotation)
+            .multiply(start.modelQuaternion);
+    }
+
+    model.updateMatrixWorld(true);
+
+    THOTH.UI?.syncTransformUI?.(model);
+});
 
     THOTH.transform.addEventListener("mouseUp", () => {
-        const obj = THOTH.transform.object;
-        if (!obj || !Transforms.transformStart) return;
 
-        const modelId = obj.name;
-        const mode = THOTH.transform.getMode();
-        const prevValue = Transforms.getModelTransform(modelId);
-        const nextValue = Transforms.fromNode(obj);
+    const model = Transforms._activeModel;
+    if (!model || !Transforms.transformStart) return;
 
-        if (mode === "scale") {
-            obj.scale.set(1, 1, 1);
-            THOTH.transform.setMode("translate");
-            THOTH.transform.updateMatrixWorld(true);
-            THOTH.UI?.syncTransformUI?.(obj);
-            Transforms.transformStart = null;
-            return;
-        }
+    const modelId = model.name;
+    const mode = Transforms._dragMode;
 
-        let field = "transforms";
-        if (mode === "translate") field = "translation";
-        if (mode === "rotate") field = "rotation";
+    if (mode === "rotate") {
 
-        const value = {
-            ...prevValue,
-            [field]: nextValue[field]
-        };
-        const startValue = {
-            ...prevValue,
-            [field]: Transforms.transformStart[field]
-        };
-
-        THOTH.Ops.applyLocal(THOTH.Ops.makeOperation(
-            "model.update_transform",
-            {
-                model_id: modelId,
-                field   : field
+        // Rotation around the proxy center changes BOTH values.
+        Transforms.applyLocalModelTransform(modelId, {
+            translation: {
+                x: model.position.x,
+                y: model.position.y,
+                z: model.position.z
             },
-            value,
-            startValue
-        ));
+            rotation: {
+                x: model.rotation.x,
+                y: model.rotation.y,
+                z: model.rotation.z
+            }
+        });
 
-        Transforms.transformStart = null;
+    } else if (mode === "translate") {
+
+        Transforms.applyLocalModelTransform(modelId, {
+            translation: {
+                x: model.position.x,
+                y: model.position.y,
+                z: model.position.z
+            }
+        });
+
+    }
+
+    THOTH.UI?.syncTransformUI?.(model);
+
+    Transforms.transformStart = null;
+    Transforms._dragStart = null;
+    Transforms._dragMode = null;
+});
+
+};
+
+Transforms.getGeometryCenter = (model) => {
+    const center = new THREE.Vector3();
+    const vertex = new THREE.Vector3();
+    let count = 0;
+
+    model.updateMatrixWorld(true);
+
+    model.traverse((child) => {
+        if (!child.isMesh || !child.geometry?.attributes?.position) return;
+
+        const positions = child.geometry.attributes.position;
+
+        for (let i = 0; i < positions.count; i++) {
+            vertex.fromBufferAttribute(positions, i);
+            vertex.applyMatrix4(child.matrixWorld);
+
+            center.add(vertex);
+            count++;
+        }
     });
 
-    Transforms._eventsReady = true;
+    if (count > 0) {
+        center.divideScalar(count);
+    } else {
+        model.getWorldPosition(center);
+    }
+
+    return center;
 };
 
 Transforms.attachGizmo = (modelId) => {
+
     const model = THOTH.Models?.modelMap?.get(modelId);
+
     if (!model) {
-        console.warn("model not found");
+        console.warn("Model not found");
         return;
     }
 
@@ -250,16 +335,38 @@ Transforms.attachGizmo = (modelId) => {
     if (transform.getMode() === "scale") {
         transform.setMode("translate");
     }
-    transform.attach(model);
-    transform.traverse(o => {
-        if (o.material) {
-            o.material.depthTest = false;
-            o.material.transparent = false;
-            o.material.opacity = 1;
-        }
-    });
+
+    // Create proxy only once
+    if (!Transforms._proxy) {
+        Transforms._proxy = new THREE.Object3D();
+    }
+
+    const proxy = Transforms._proxy;
+    // Keep proxy in the same parent coordinate system as the model
+    const parent = model.parent || ATON._mainRoot;
+
+    if (proxy.parent !== parent) {
+        proxy.parent?.remove(proxy);
+        parent.add(proxy);
+    }
+
+    // Calculate geometric center in world coordinates
+    const center = Transforms.getGeometryCenter(model);
+    // Convert center into parent-local coordinates
+    parent.updateMatrixWorld(true);
+    parent.worldToLocal(center);
+    // Position proxy at the center
+    proxy.position.copy(center);
+    // Reset proxy rotation
+    proxy.rotation.set(0, 0, 0);
+    proxy.scale.set(1, 1, 1);
+    proxy.updateMatrixWorld(true);
+    // Remember the actual model
+    Transforms._activeModel = model;
+    // Attach controls to proxy, NOT model
+    transform.attach(proxy);
     transform.visible = true;
-    transform.setSize(1, 1, 1);
+    transform.setSize(1);
     transform.updateMatrixWorld(true);
 };
 
@@ -268,6 +375,29 @@ Transforms.detachGizmo = () => {
 
     THOTH.transform.detach();
     THOTH.transform.visible = false;
+
+    Transforms._activeModel = null;
+    Transforms._dragStart = null;
+    Transforms.transformStart = null;
+};
+
+Transforms.syncGizmoToModel = function (model) {
+    if (!Transforms._proxy || !model) return;
+
+    const parent = model.parent || ATON._mainRoot;
+
+    // Calculate the current geometric center in world space
+    const center = Transforms.getGeometryCenter(model);
+
+    // Convert center to the proxy parent's local coordinates
+    Transforms._proxy.position.copy(
+        parent.worldToLocal(center.clone())
+    );
+
+    // Keep the gizmo orientation aligned with the model
+    Transforms._proxy.quaternion.copy(model.quaternion);
+
+    Transforms._proxy.updateMatrixWorld(true);
 };
 
 
