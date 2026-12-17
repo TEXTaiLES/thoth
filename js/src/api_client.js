@@ -42,6 +42,7 @@ API.endpointNames = [
     "list_multispectral_images",
     "multispectral_image",
     "artefact_multispectral_images",
+    "multispectral_image_preview",
     "list_sensors",
     "sensor",
     "echoes",
@@ -617,6 +618,15 @@ API.getArtefactMultispectralImages = async (artefactId) => {
         method: "GET",
         path  : `/${encodeURIComponent(artefactId)}/multispectral-images`
     });
+};
+
+// URL of HESTIA's GET /multispectral-images/<image_id>/preview, a small WebP for an
+// <img>. Returns "" when the deployment has no such endpoint.
+API.getMultispectralImagePreviewUrl = (imageId) => {
+    if (!imageId || !API.supports("multispectral_image_preview", "GET")) return "";
+
+    const endpoint = API.getEndpoint("multispectral_image_preview");
+    return API._buildUrl(`${endpoint}/${encodeURIComponent(imageId)}/preview`);
 };
 
 API.getMultispectralImage = async (imageName) => {

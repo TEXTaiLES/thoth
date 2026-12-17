@@ -223,3 +223,29 @@ test("artefact multispectral images lookup without the endpoint reports no image
     assert.deepEqual(result, { ok: true, data: { artefact_id: "1", images: [] } });
     assert.equal((await API.getArtefactMultispectralImages("")).ok, false);
 });
+
+test("multispectral preview URL points at the HESTIA preview route without fetching", () => {
+    let fetchCalled = false;
+    globalThis.fetch = async () => { fetchCalled = true; return response({}); };
+    API.setup({
+        deploymentMode: "hestia",
+        use_endpoints: true,
+        endpoints: {
+            multispectral_image_preview: { endpoint_url: "/hestia/multispectral-images", methods: ["GET"], enabled: true }
+        }
+    });
+
+    assert.equal(
+        API.getMultispectralImagePreviewUrl("4376718f-2df0-5ac2-b574-fc5c2bca03a9"),
+        "http://localhost:8080/hestia/multispectral-images/4376718f-2df0-5ac2-b574-fc5c2bca03a9/preview"
+    );
+    assert.equal(API.getMultispectralImagePreviewUrl("a/b"), "http://localhost:8080/hestia/multispectral-images/a%2Fb/preview");
+    assert.equal(API.getMultispectralImagePreviewUrl(""), "");
+    assert.equal(fetchCalled, false);
+});
+
+test("multispectral preview URL is empty without the endpoint", () => {
+    API.setup({ deploymentMode: "local", use_endpoints: false, ATONSceneUrl: "../../api/v2/scenes/" });
+
+    assert.equal(API.getMultispectralImagePreviewUrl("4376718f-2df0-5ac2-b574-fc5c2bca03a9"), "");
+});

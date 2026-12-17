@@ -576,3 +576,112 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* "Open in MulAn" dialog: paged multispectral preview cards */
+.thoth-mulan-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 176px));
+    justify-content: center;
+    gap: 12px;
+}
+
+.thoth-mulan-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid rgba(var(--bs-body-color-rgb), 0.18);
+    border-radius: var(--bs-border-radius);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.thoth-mulan-card:hover,
+.thoth-mulan-card:focus-visible {
+    border-color: var(--aton-colors-accent, var(--bs-info));
+    background-color: rgba(var(--bs-body-color-rgb), 0.06);
+    color: inherit;
+}
+
+.thoth-mulan-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: calc(var(--bs-border-radius) - 2px);
+    background-color: rgba(var(--bs-body-color-rgb), 0.08);
+    animation: thoth-mulan-pulse 1.2s ease-in-out infinite;
+}
+
+.thoth-mulan-thumb.is-loaded,
+.thoth-mulan-thumb.is-missing {
+    animation: none;
+}
+
+.thoth-mulan-thumb img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+
+.thoth-mulan-thumb.is-loaded img {
+    opacity: 1;
+}
+
+/* The placeholder icon shows only when there is no preview. */
+.thoth-mulan-thumb .bi {
+    display: none;
+    font-size: 2rem !important;
+    opacity: 0.4;
+}
+
+.thoth-mulan-thumb.is-missing .bi {
+    display: inline;
+}
+
+.thoth-mulan-card-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.thoth-mulan-card-label .bi {
+    flex: none;
+    font-size: 0.85em !important;
+    opacity: 0.6;
+}
+
+.thoth-mulan-card-details {
+    font-size: 0.8em;
+    opacity: 0.7;
+}
+
+.thoth-mulan-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.thoth-mulan-pager .btn:disabled {
+    border-color: transparent;
+}
+
+@keyframes thoth-mulan-pulse {
+    50% { background-color: rgba(var(--bs-body-color-rgb), 0.16); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .thoth-mulan-thumb { animation: none; }
+}

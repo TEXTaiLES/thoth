@@ -583,26 +583,89 @@ UI.createMulanButton = (links) => {
     return button;
 };
 
+// Dialog of preview cards, THOTH.Mulan.PAGE_SIZE per page, with Prev/Next when
+// there are more. Shown even for a single image, so the user sees its preview.
 UI.modalMulanChooser = (links) => {
-    const elBody = ATON.UI.createContainer({ classes: "d-grid gap-2" });
-    for (const { label, url } of links) {
-        elBody.append(ATON.UI.createButton({
-            icon   : "layers",
-            text   : label,
-            variant: "secondary",
-            size   : "large",
-            tooltip: `Open "${label}" in MulAn`,
-            onpress: () => {
-                window.open(url, "_blank", "noopener");
-                ATON.UI.hideModal();
-            }
-        }));
-    }
+    const elGrid = document.createElement("div");
+    elGrid.className = "thoth-mulan-grid";
+
+    const elStatus = document.createElement("span");
+    elStatus.className = "thoth-mulan-page-status";
+    let page = 0;
+    const elPrev = ATON.UI.createButton({
+        icon: "bi-chevron-left", text: "Prev", size: "small", onpress: () => render(page - 1)
+    });
+    const elNext = ATON.UI.createButton({
+        icon: "bi-chevron-right", text: "Next", size: "small", onpress: () => render(page + 1)
+    });
+    elNext.prepend(elNext.querySelector(".aton-btn-text"));
+    const elPager = document.createElement("div");
+    elPager.className = "thoth-mulan-pager";
+    elPager.append(elPrev, elStatus, elNext);
+
+    // Only the visible page's cards exist, so only their previews are requested.
+    const render = (target) => {
+        const view = THOTH.Mulan.getPage(links, target);
+        page = view.page;
+        elGrid.replaceChildren(...view.items.map(UI.createMulanCard));
+        elStatus.textContent = `${view.first}–${view.last} of ${view.total}`;
+        elPrev.disabled = view.page === 0;
+        elNext.disabled = view.page >= view.pageCount - 1;
+    };
+    render(0);
 
     ATON.UI.showModal({
         header: "Open in MulAn",
-        body  : elBody
+        body  : elGrid,
+        footer: links.length > THOTH.Mulan.PAGE_SIZE ? elPager : undefined,
+        wide  : true
     });
+};
+
+// One card: preview, view label and "W × H · N bands". The card is a real link, so
+// middle-click and "copy link" work. Labels are user text, so they are set as text only.
+UI.createMulanCard = ({ label, details, url, previewUrl }) => {
+    const elCard = document.createElement("a");
+    elCard.className = "thoth-mulan-card";
+    elCard.href = url;
+    elCard.target = "_blank";
+    elCard.rel = "noopener";
+    elCard.title = `Open "${label}" in MulAn`;
+    // Close after the click: a link removed from the page during its click does not navigate.
+    elCard.addEventListener("click", () => setTimeout(() => ATON.UI.hideModal(), 0));
+
+    const elThumb = document.createElement("div");
+    elThumb.className = "thoth-mulan-thumb";
+    elThumb.append(ATON.UI.createIcon("bi-image"));
+    if (previewUrl) {
+        const elImg = document.createElement("img");
+        elImg.alt = "";
+        elImg.decoding = "async";
+        elImg.onload = () => elThumb.classList.add("is-loaded");
+        elImg.onerror = () => {
+            elImg.remove();
+            elThumb.classList.add("is-missing");
+        };
+        elImg.src = previewUrl;
+        elThumb.append(elImg);
+    }
+    else {
+        elThumb.classList.add("is-missing");
+    }
+
+    const elLabel = document.createElement("div");
+    elLabel.className = "thoth-mulan-card-label";
+    elLabel.textContent = label;
+    elLabel.append(ATON.UI.createIcon("bi-box-arrow-up-right"));
+
+    elCard.append(elThumb, elLabel);
+    if (details) {
+        const elDetails = document.createElement("div");
+        elDetails.className = "thoth-mulan-card-details";
+        elDetails.textContent = details;
+        elCard.append(elDetails);
+    }
+    return elCard;
 };
 
 UI.createColorPicker = (options) => {
