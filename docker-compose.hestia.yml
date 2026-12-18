@@ -7,7 +7,7 @@ services:
       HESTIA_DIRECTUS_TARGET: ${HESTIA_DIRECTUS_TARGET:-http://directus:8055}
       HESTIA_PORTAL_URL: ${HESTIA_PORTAL_URL:-https://textailes.athenarc.gr}
       HESTIA_COOKIE_NAME: ${HESTIA_COOKIE_NAME:-textailes_refresh_token}
-      HESTIA_COOKIE_DOMAIN: ${HESTIA_COOKIE_DOMAIN:-.textailes.athenarc.gr}
+      HESTIA_COOKIE_DOMAIN: ${HESTIA_COOKIE_DOMAIN-.textailes.athenarc.gr}
       HESTIA_API_AUTH_KEY: ${HESTIA_API_AUTH_KEY:?Set HESTIA_API_AUTH_KEY}
       EGI_AUTHORIZE_URL: ${EGI_AUTHORIZE_URL:?Set EGI_AUTHORIZE_URL}
       EGI_TOKEN_URL: ${EGI_TOKEN_URL:?Set EGI_TOKEN_URL}
@@ -21,7 +21,7 @@ services:
       - textailes
     labels:
       - "traefik.enable=true"
-      - "traefik.docker.network=textailes"
+      - "traefik.docker.network=${HESTIA_NETWORK:-textailes}"
       - "traefik.http.routers.thoth.rule=Host(`${THOTH_HOST_DOMAIN:-thoth.textailes.athenarc.gr}`)"
       - "traefik.http.routers.thoth.entrypoints=websecure"
       - "traefik.http.routers.thoth.tls.certresolver=le"
@@ -30,3 +30,4 @@ services:
 networks:
   textailes:
     external: true
+    name: ${HESTIA_NETWORK:-textailes}

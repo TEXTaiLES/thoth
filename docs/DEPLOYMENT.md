@@ -110,7 +110,7 @@ The development override is intended for source iteration. Do not use it when te
 
 ## HESTIA Docker
 
-HESTIA is an independent stack. Start its Compose project first and confirm that its external `textailes` network exists:
+HESTIA is an independent stack. Start its Compose project first and confirm that its external network exists. It is named `textailes` unless you set `HESTIA_NETWORK`:
 
 ```sh
 docker network inspect textailes
@@ -145,8 +145,11 @@ Non-secret HESTIA settings and their defaults are:
 | `HESTIA_DIRECTUS_TARGET` | `http://directus:8055` | Directus address on the Docker network |
 | `HESTIA_PORTAL_URL` | `https://textailes.athenarc.gr` | Browser-visible Archive Portal origin |
 | `HESTIA_COOKIE_NAME` | `textailes_refresh_token` | Directus refresh cookie |
-| `HESTIA_COOKIE_DOMAIN` | `.textailes.athenarc.gr` | Shared parent cookie domain |
+| `HESTIA_COOKIE_DOMAIN` | `.textailes.athenarc.gr` | Shared parent cookie domain; set but empty limits the cookie to the current host |
+| `HESTIA_NETWORK` | `textailes` | Existing Docker network shared with HESTIA and Traefik |
 | `THOTH_HOST_DOMAIN` | `thoth.textailes.athenarc.gr` | Traefik host rule |
+
+In production, set `HESTIA_COOKIE_DOMAIN` to the shared parent domain or leave the variable out. An empty value (`HESTIA_COOKIE_DOMAIN=`) is not replaced by the default. Use it only when THOTH and the Portal share one hostname, such as `localhost`.
 
 Start HESTIA mode with the override:
 
@@ -172,10 +175,10 @@ docker compose -f docker-compose.yml -f docker-compose.hestia.yml -f docker-comp
 ## Troubleshooting
 
 - **Compose reports a missing variable:** fill every required value in `.env`; HESTIA mode deliberately fails before startup when secrets or EGI settings are absent.
-- **`network textailes declared as external` error:** start HESTIA first or create the shared network with `docker network create textailes`.
+- **`network textailes declared as external` error:** start HESTIA first, set `HESTIA_NETWORK` to the name of its network, or create the shared network with `docker network create textailes`.
 - **EGI returns to an error page:** verify the registered redirect URI, public HTTPS host, client credentials, and EGI endpoint URLs.
 - **HESTIA Portal returns to the archive instead of THOTH:** ensure THOTH and HESTIA hostnames are both under `HESTIA_COOKIE_DOMAIN` and use HTTPS in production.
-- **Authentication service unavailable:** confirm the `directus` container is reachable from the `textailes` network at `HESTIA_DIRECTUS_TARGET`.
+- **Authentication service unavailable:** confirm the `directus` container is reachable from the shared network (`HESTIA_NETWORK`) at `HESTIA_DIRECTUS_TARGET`.
 - **Models or images return 401:** confirm `HESTIA_API_PUBLIC_URL` matches the origin emitted by HESTIA and that the browser has completed one of the two login flows.
 - **Local scenes disappear:** confirm the `aton-data` and `aton-config` named volumes were not removed.
 
